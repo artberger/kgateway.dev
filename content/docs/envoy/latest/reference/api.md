@@ -232,6 +232,22 @@ _Appears in:_
 | `headersToClientOnSuccess` _string array_ | HeadersToClientOnSuccess specifies which headers from the authorization response<br />should be forwarded back to the downstream client when the request is allowed.<br />Maps to Envoy's allowed_client_headers_on_success.<br />Common examples: ["set-cookie", "x-auth-token"] |  |  |
 
 
+#### AutoSni
+
+
+
+AutoSni sets the SNI of new connections to the backend from the request.
+
+
+
+_Appears in:_
+- [TLS](#tls)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `header` _[HeaderName](#headername)_ | Header names the request header whose value is sent as the SNI.<br />If unset, or if the request has no such header or it is empty, the<br />request's host (the Host or :authority header) is sent. |  |  |
+
+
 #### AwsAddressType
 
 _Underlying type:_ _string_
@@ -673,7 +689,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `mode` _[ClientCertificateValidationMode](#clientcertificatevalidationmode)_ | Mode specifies how the listener should enforce client certificate validation. |  | Enum: [Require Optional] <br /> |
-| `caCertificateRefs` _ObjectReference array_ | CACertificateRefs contains references to Kubernetes Secrets or ConfigMaps containing<br />CA certificates. Multiple references will be combined into a single trusted CA pool for the listener.<br />The referenced Secrets/ConfigMaps must have a ca.crt key containing the PEM data |  | MaxItems: 8 <br />MinItems: 1 <br /> |
+| `caCertificateRefs` _ObjectReference array_ | CACertificateRefs contains references to Kubernetes Secrets or ConfigMaps containing<br />CA certificates. Multiple references will be combined into a single trusted CA pool for the listener.<br />The referenced Secrets/ConfigMaps must have a ca.crt key containing the PEM data.<br />A reference without a namespace is resolved in the ListenerPolicy's namespace. A reference to another<br />namespace requires a ReferenceGrant in that namespace that allows references from ListenerPolicy. |  | MaxItems: 8 <br />MinItems: 1 <br /> |
 
 
 #### ClientCertificateValidationMode
@@ -2113,8 +2129,8 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `initialStreamWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialStreamWindowSize is the initial window size for the stream.<br />Valid values range from 65535 (2^16 - 1, HTTP/2 default) to 2147483647 (2^31 - 1, HTTP/2 maximum).<br />Defaults to 268435456 (256 * 1024 * 1024).<br />Values can be specified with units like "64Ki". |  |  |
-| `initialConnectionWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialConnectionWindowSize is similar to InitialStreamWindowSize, but for the connection level.<br />Same range and default value as InitialStreamWindowSize.<br />Values can be specified with units like "64Ki". |  |  |
+| `initialStreamWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialStreamWindowSize is the initial window size for the stream.<br />Valid values range from 65535 (2^16 - 1, HTTP/2 default) to 2147483647 (2^31 - 1, HTTP/2 maximum).<br />Defaults to 16777216 (16 * 1024 * 1024).<br />Values can be specified with units like "64Ki". |  |  |
+| `initialConnectionWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialConnectionWindowSize is similar to InitialStreamWindowSize, but for the connection level.<br />Same range as InitialStreamWindowSize. Defaults to 25165824 (24 * 1024 * 1024).<br />Values can be specified with units like "64Ki". |  |  |
 | `maxConcurrentStreams` _integer_ | The maximum number of concurrent streams that the connection can have.<br />Envoy defaults to 1024. |  | Maximum: 2.147483647e+09 <br />Minimum: 1 <br /> |
 | `overrideStreamErrorOnInvalidHttpMessage` _boolean_ | Allows invalid HTTP messaging and headers. When disabled (default), then<br />the whole HTTP/2 connection is terminated upon receiving invalid HEADERS frame.<br />When enabled, only the offending stream is terminated. |  |  |
 | `connectionKeepalive` _[ConnectionKeepalive](#connectionkeepalive)_ | ConnectionKeepalive enables HTTP/2 keepalive PINGs on upstream connections,<br />actively detecting half-dead connections: if a PING is not acknowledged<br />within the timeout, the connection is closed.<br />See [Envoy documentation](https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/core/v3/protocol.proto#envoy-v3-api-msg-config-core-v3-keepalivesettings) for more details. |  |  |
@@ -2473,7 +2489,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `clientCertificateValidation` _[ClientCertificateValidationConfig](#clientcertificatevalidationconfig)_ | ClientCertificateValidation configures mutual TLS (mTLS) client certificate validation for the listener.<br />This enables per-listener configuration of CA certificates for client certificate validation,<br />allowing different listeners on the same port to enforce different mTLS trust boundaries.<br />When configured on a ListenerPolicy targeting a specific listener (via sectionName),<br />it overrides any Gateway-level mTLS configuration for that listener.<br /><br />Security Note: Per-listener CA certificate validation can be bypassed in scenarios where<br />wildcard listeners (e.g., *.example.com) overlap with more specific hostnames on the same port,<br />due to TLS connection coalescing. For deployments with non-overlapping hostnames per listener,<br />this security concern does not apply. See GEP-91 and GEP-3567 for more details.<br />Reference: https://gateway-api.sigs.k8s.io/geps/gep-91/<br />Reference: https://github.com/kubernetes-sigs/gateway-api/issues/3567 |  |  |
+| `clientCertificateValidation` _[ClientCertificateValidationConfig](#clientcertificatevalidationconfig)_ | ClientCertificateValidation configures mutual TLS (mTLS) client certificate validation for the listener.<br />This enables per-listener configuration of CA certificates for client certificate validation,<br />allowing different listeners on the same port to enforce different mTLS trust boundaries.<br />When configured on a ListenerPolicy targeting a specific listener (via sectionName),<br />it overrides any Gateway-level mTLS configuration for that listener.<br />When configured on a ListenerPolicy targeting the whole Gateway (no sectionName), it applies to<br />every TLS-terminating listener of the Gateway, including those of attached ListenerSets, and it<br />overrides the Gateway's spec.tls.frontend validation (default and perPort) for those listeners.<br />A ListenerPolicy targeting a specific listener takes precedence over it, even when that policy's CA<br />certificates cannot be fetched: if it requires client certificates the listener fails, otherwise the<br />Gateway's spec.tls.frontend validation applies to the listener.<br />CA certificate references without a namespace are resolved in the ListenerPolicy's namespace.<br /><br />Security Note: Per-listener CA certificate validation can be bypassed in scenarios where<br />wildcard listeners (e.g., *.example.com) overlap with more specific hostnames on the same port,<br />due to TLS connection coalescing. For deployments with non-overlapping hostnames per listener,<br />this security concern does not apply. See GEP-91 and GEP-3567 for more details.<br />Reference: https://gateway-api.sigs.k8s.io/geps/gep-91/<br />Reference: https://github.com/kubernetes-sigs/gateway-api/issues/3567 |  |  |
 | `proxyProtocol` _[ProxyProtocolConfig](#proxyprotocolconfig)_ | ProxyProtocol configures the PROXY protocol listener filter.<br />By default, when set, Envoy will require connections to include the PROXY<br />protocol header. This behavior can be relaxed by setting<br />allowRequestsWithoutProxyProtocol to true, which allows the listener to<br />also accept connections without the PROXY protocol header.<br />This is commonly used when kgateway is behind a load balancer that preserves client IP information.<br />See here for more information: https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/filters/listener/proxy_protocol/v3/proxy_protocol.proto |  |  |
 | `tcpKeepalive` _[TCPKeepalive](#tcpkeepalive)_ | TCPKeepalive configures OS-level TCP keepalive checks for downstream client connections accepted by this listener. |  |  |
 | `perConnectionBufferLimitBytes` _integer_ | PerConnectionBufferLimitBytes sets the per-connection buffer limit for all listeners on the gateway.<br />This controls the maximum size of read and write buffers for new connections.<br />When using Envoy as an edge proxy, configuring the listener buffer limit is important to guard against<br />potential attacks or misconfigured downstreams that could hog the proxy's resources.<br />If unspecified, an implementation-defined default is applied (1MiB).<br />See here for more information: https://www.envoyproxy.io/docs/envoy/latest/api-v3/config/listener/v3/listener.proto#envoy-v3-api-field-config-listener-v3-listener-per-connection-buffer-limit-bytes |  | Minimum: 0 <br /> |
@@ -2497,8 +2513,8 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `initialStreamWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialStreamWindowSize is the initial window size for the stream.<br />Valid values range from 65535 (2^16 - 1, HTTP/2 default) to 2147483647 (2^31 - 1, HTTP/2 maximum).<br />Defaults to 268435456 (256 * 1024 * 1024).<br />Values can be specified with units like "64Ki". |  |  |
-| `initialConnectionWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialConnectionWindowSize is similar to InitialStreamWindowSize, but for the connection level.<br />Same range and default value as InitialStreamWindowSize.<br />Values can be specified with units like "64Ki". |  |  |
+| `initialStreamWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialStreamWindowSize is the initial window size for the stream.<br />Valid values range from 65535 (2^16 - 1, HTTP/2 default) to 2147483647 (2^31 - 1, HTTP/2 maximum).<br />Defaults to 16777216 (16 * 1024 * 1024).<br />Values can be specified with units like "64Ki". |  |  |
+| `initialConnectionWindowSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#quantity-resource-api)_ | InitialConnectionWindowSize is similar to InitialStreamWindowSize, but for the connection level.<br />Same range as InitialStreamWindowSize. Defaults to 25165824 (24 * 1024 * 1024).<br />Values can be specified with units like "64Ki". |  |  |
 | `maxConcurrentStreams` _integer_ | The maximum number of concurrent streams that the connection can have.<br />Envoy defaults to 1024. |  | Maximum: 2.147483647e+09 <br />Minimum: 1 <br /> |
 | `allowConnect` _boolean_ | AllowConnect allows proxying of WebSocket and other upgrades over HTTP/2 by<br />enabling Envoy to handle Extended CONNECT requests (RFC 8441) on the downstream<br />connection. This is required for WebSocket-over-HTTP/2 when the listener advertises<br />h2 in its ALPN; otherwise user agents that use Extended CONNECT (e.g. Firefox) fail<br />to establish WebSocket connections.<br />Defaults to false. |  |  |
 
@@ -3895,7 +3911,12 @@ _Appears in:_
 
 
 
+TLS configures TLS origination to the backend.
 
+
+Exactly one trust source must be set: secretRef, files, wellKnownCACertificates,
+or insecureSkipVerify. To validate the backend against the system CA certificates,
+set wellKnownCACertificates to System.
 
 
 
@@ -3906,10 +3927,13 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `secretRef` _[LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#localobjectreference-v1-core)_ | Reference to the TLS secret containing the certificate, key, and optionally the root CA. |  |  |
 | `files` _[TLSFiles](#tlsfiles)_ | File paths to certificates local to the proxy. |  |  |
-| `wellKnownCACertificates` _[WellKnownCACertificatesType](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#wellknowncacertificatestype)_ | WellKnownCACertificates specifies whether to use a well-known set of CA<br />certificates for validating the backend's certificate chain. Currently,<br />only the system certificate pool is supported via SDS. |  |  |
-| `insecureSkipVerify` _boolean_ | InsecureSkipVerify originates TLS but skips verification of the backend's certificate.<br />WARNING: This is an insecure option that should only be used if the risks are understood. |  |  |
-| `sni` _string_ | The SNI domains that should be considered for TLS connection |  | MinLength: 1 <br /> |
-| `verifySubjectAltNames` _string array_ | Verify that the Subject Alternative Name in the peer certificate is one of the specified values.<br />note that a root_ca must be provided if this option is used. |  |  |
+| `wellKnownCACertificates` _[WellKnownCACertificatesType](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#wellknowncacertificatestype)_ | WellKnownCACertificates specifies whether to use a well-known set of CA<br />certificates for validating the backend's certificate chain. Currently,<br />only the system certificate pool is supported via SDS.<br />When verifySubjectAltNames is empty, the certificate must also be valid for<br />the SNI sent: sni, the host's hostname with autoHostSni, or the request's host<br />with autoSni.<br />WARNING: If no SNI is sent and verifySubjectAltNames is not set, only the<br />certificate chain is checked, so any certificate issued by a publicly trusted<br />CA is accepted, whatever name it was issued for. Dynamic forward proxy backends<br />are the exception: they always check the certificate against the request's host. |  |  |
+| `insecureSkipVerify` _boolean_ | InsecureSkipVerify originates TLS but skips verification of the backend's certificate.<br />It can only be set to true; leave it unset to verify the backend's certificate.<br />WARNING: This is an insecure option that should only be used if the risks are understood. |  |  |
+| `sni` _string_ | Sni is the server name sent in the TLS handshake (Server Name Indication).<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must also be valid for this name.<br />For dynamic forward proxy backends, the request's host is sent and checked instead.<br />When autoHostSni or autoSni is set, sni is the fallback for connections<br />that have no other name to send. |  | MinLength: 1 <br /> |
+| `autoHostSni` _boolean_ | AutoHostSni sends each backend host's hostname as the SNI, instead of sni.<br />The hosts of a Static Backend, including the hosts that a priorityGroups<br />Backend gathers from the Static Backends it references, have the hostname<br />they are configured with, so each host, and each health check of that host,<br />is sent its own name. A host with no hostname, such as a Service endpoint,<br />is sent sni; if sni is not set either, no SNI is sent and the certificate is<br />not checked against a name, so set sni as the fallback for such hosts.<br />A host configured by IP address is sent that address; when the certificate is<br />checked against the SNI sent, the check is for a DNS name, so it fails for<br />such a host.<br />autoSni takes precedence for requests.<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must be valid for the name sent. |  |  |
+| `autoSni` _[AutoSni](#autosni)_ | AutoSni sends the request's host (the Host or :authority header), or the<br />value of the header it names, as the SNI on new connections to the backend.<br />It applies to HTTP traffic only, and takes precedence over autoHostSni and sni.<br />Health checks have no request, so they are sent the host's hostname with<br />autoHostSni, or sni.<br />It is part of this policy's TLS config, so it is not applied when a<br />BackendTLSPolicy is attached to the same backend.<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />the backend's certificate must be valid for the name sent. |  |  |
+| `autoSniSanValidation` _boolean_ | AutoSniSanValidation checks that the backend's certificate is valid for the<br />SNI sent: the host's hostname with autoHostSni, the request's host with<br />autoSni, or sni. It can only be set to true, requires one of sni, autoHostSni<br />or autoSni, and cannot be combined with verifySubjectAltNames.<br />A connection that is sent no SNI (a host with no hostname under autoHostSni<br />when sni is not set) is not checked against a name.<br />When using secretRef or files, a root CA (ca.crt or rootCA) must be provided.<br />When wellKnownCACertificates is System and verifySubjectAltNames is empty,<br />this check is always made. |  |  |
+| `verifySubjectAltNames` _string array_ | Verify that the Subject Alternative Name in the peer certificate is one of the specified values.<br />When using secretRef or files, a root CA (ca.crt or rootCA) must be provided if this option is used.<br />When validating against the system CA certificates and this is empty, the certificate must be valid<br />for the SNI sent. |  |  |
 | `parameters` _[TLSParameters](#tlsparameters)_ | General TLS parameters. See the [envoy docs](https://www.envoyproxy.io/docs/envoy/latest/api-v3/extensions/transport_sockets/tls/v3/common.proto#extensions-transport-sockets-tls-v3-tlsparameters)<br />for more information on the meaning of these values. |  |  |
 | `alpnProtocols` _string array_ | Set Application Level Protocol Negotiation<br />If empty, defaults to ["h2", "http/1.1"]. |  |  |
 | `allowRenegotiation` _boolean_ | Allow Tls renegotiation, the default value is false.<br />TLS renegotiation is considered insecure and shouldn't be used unless absolutely necessary. |  |  |
@@ -4474,7 +4498,7 @@ HTTPHeader represents a single header name/value pair. Exactly one of value or s
 
 #### HTTPHeaderFilter
 
-HTTPHeaderFilter defines a filter that modifies the headers of an HTTP request or response. Only one action for a given header name is permitted. Filters specifying multiple actions of the same or different type for any one header name are invalid and will be rejected by CRD validation. Configuration to set or add multiple values for a header must use RFC 7230 header value formatting, separating each value with a comma. Unlike the Gateway API HTTPHeaderFilter, each entry also supports sourcing the value from a Kubernetes Secret via secretRef.
+HTTPHeaderFilter defines a filter that modifies the headers of an HTTP request or response. Configuration to set or add multiple values for a header must use RFC 7230 header value formatting, separating each value with a comma. Multiple actions may name the same header. They are applied in the order add, set, remove, so a set overwrites any value contributed by add, and a remove drops the header altogether. Unlike the Gateway API HTTPHeaderFilter, each entry also supports sourcing the value from a Kubernetes Secret via secretRef.
 
 **Validation:**
 - AtLeastOneOf=set;add;remove
